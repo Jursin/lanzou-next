@@ -1,8 +1,13 @@
 pub(crate) const MAX_LOG_FILE_SIZE: u64 = 20 * 1024 * 1024;
-/// 日志插件目标文件名（不含扩展名，插件会自动补 .log）
-pub(crate) const LANZOU_LOG_NAME: &str = "lanzou-next";
-/// 实际落盘的日志文件名
-pub(crate) const LANZOU_LOG_FILE: &str = "lanzou-next.log";
+const LANZOU_LOG_PREFIX: &str = "lanzou-next";
+
+pub(crate) fn log_file_name(date: chrono::NaiveDate) -> String {
+    format!("{LANZOU_LOG_PREFIX}-{}.log", date.format("%Y-%m-%d"))
+}
+
+pub(crate) fn current_log_file_name() -> String {
+    log_file_name(chrono::Local::now().date_naive())
+}
 
 /// 校验可用的日志级别（与 log crate LevelFilter 对应）
 pub(crate) fn valid_log_level(level: &str) -> bool {

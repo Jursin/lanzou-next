@@ -100,7 +100,7 @@ const activeCompleted = computed(() => {
   return []
 })
 
-// 分页（每页 20 项，已完成在前、进行中在后）
+// 分页
 const TASKS_PAGE_SIZE = 20
 const tasksPage = ref(1)
 const totalTasksPages = computed(() => {
@@ -108,7 +108,13 @@ const totalTasksPages = computed(() => {
   return Math.max(1, Math.ceil(total / TASKS_PAGE_SIZE))
 })
 const pageItems = computed(() => {
-  const all = [...activeCompleted.value, ...activeList.value]
+  const all = stateFilter.value === 'all'
+    ? [
+        ...activeList.value.filter((i) => i.status === 'running' || i.status === 'pending' || i.status === 'error'),
+        ...activeList.value.filter((i) => i.status === 'paused'),
+        ...activeCompleted.value,
+      ]
+    : [...activeCompleted.value, ...activeList.value]
   const start = (tasksPage.value - 1) * TASKS_PAGE_SIZE
   return all.slice(start, start + TASKS_PAGE_SIZE)
 })
@@ -489,7 +495,6 @@ watch(
           class="empty"
         />
 
-        <!-- 任务项（已完成在前，进行中在后） -->
         <div
           v-for="item in pageItems"
           :key="`${item.status === 'done' ? 'done' : 'run'}-${item.id}`"

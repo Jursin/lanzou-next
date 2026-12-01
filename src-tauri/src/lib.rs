@@ -1,4 +1,5 @@
 mod commands;
+mod daily_log;
 mod error;
 mod lanzou;
 mod log_policy;
@@ -128,12 +129,22 @@ pub fn run() {
     let log_level = read_log_level();
 
     tauri::Builder::default()
-        .plugin(
-            tauri_plugin_log::Builder::new()
+        .plugin(tauri_plugin_log::Builder::new().skip_logger().build())
+        .plugin(tauri_plugin_store::Builder::default().build())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .manage(AppState::default())
+        .setup(move |app| {
+            let log_dir = app.path().app_log_dir()?;
+            let daily_writer = daily_log::DailyLogWriter::new(log_dir)?;
+            let (_, max_level, logger) = tauri_plugin_log::Builder::new()
                 .targets([
-                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
-                        file_name: Some(log_policy::LANZOU_LOG_NAME.into()),
-                    }),
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Dispatch(
+                        tauri_plugin_log::fern::Dispatch::new().chain(
+                            tauri_plugin_log::fern::Output::writer(Box::new(daily_writer), "\n"),
+                        ),
+                    )),
                     tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
                 ])
                 .format(|out, message, record| {
@@ -145,20 +156,13 @@ pub fn run() {
                         message
                     ))
                 })
-                .max_file_size(log_policy::MAX_LOG_FILE_SIZE.into())
-                .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepOne)
                 .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
                 .level(log_level)
                 .level_for("reqwest", log::LevelFilter::Warn)
                 .level_for("hyper_util", log::LevelFilter::Warn)
-                .build(),
-        )
-        .plugin(tauri_plugin_store::Builder::default().build())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
-        .manage(AppState::default())
-        .setup(move |app| {
+                .split(app.handle())?;
+            tauri_plugin_log::attach_logger(max_level, logger)?;
+
             // 启动日志 banner
             log::info!(
                 "lanzou-next v{} start ({}|{}) log_level={}",
