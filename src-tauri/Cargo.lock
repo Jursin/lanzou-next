@@ -2165,7 +2165,7 @@ dependencies = [
 
 [[package]]
 name = "lanzou-next"
-version = "1.0.10"
+version = "1.0.11"
 dependencies = [
  "chrono",
  "dirs",
